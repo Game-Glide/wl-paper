@@ -8,9 +8,10 @@
 #include "main.h"
 #include "listeners.h"
 #include "rendering.h"
+#include "vlc.h"
 #include "mpv.h"
 
-static app_state state = { 0, .is_egl_ready = false, .running = 1 };
+static app_state state = { 0, .is_egl_ready = false, .running = 1, .vlc_notify_fd = -1 };
 
 void stop_running(int signum) {
     (void)signum;
@@ -69,7 +70,7 @@ int main(int argc, char *argv[]) {
                 .events = POLLIN
             },
             {
-                .fd = state.mpv_fd,
+                .fd = state.vlc_notify_fd,
                 .events = POLLIN
             }
         };
@@ -92,11 +93,12 @@ int main(int argc, char *argv[]) {
         }
 
         if (pfds[1].revents & POLLIN) {
-            handle_mpv_events(&state);
+            // handle_mpv_events(&state);
+            handle_vlc_events(&state);
         }
 
         if (pfds[1].revents & (POLLERR | POLLHUP | POLLNVAL)) {
-            fprintf(stderr, "MPV fd error\n");
+            fprintf(stderr, "VLC fd error\n");
             break;
         }
 

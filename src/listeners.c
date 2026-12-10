@@ -8,6 +8,7 @@
 #include "listeners.h"
 #include "rendering.h"
 #include "mpv.h"
+#include "vlc.h"
 #include "main.h"
 
 const struct wl_registry_listener registry_listener = {
@@ -54,7 +55,9 @@ void handle_layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *zw
     if (!state->is_egl_ready) {
         init_egl(state);
         init_mpv(state);
-        load_file(state, state->filename);
+        load_file_mpv(state, state->filename);
+        init_vlc(state);
+        load_file_vlc(state, state->filename);
 
         if (!state->frame_callback) {
             state->needs_redraw = true;

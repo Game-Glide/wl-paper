@@ -7,7 +7,7 @@
 #include "vlc/libvlc_media_player.h"
 
 void init_vlc(app_state* state);
-void load_file(app_state* state, char* file);
-void handle_vlc_events();
+void load_file_vlc(app_state* state, char* file);
+void handle_vlc_events(app_state* state);
 
 #endif
