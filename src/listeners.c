@@ -62,7 +62,10 @@ void handle_layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *zw
             
             state->frame_callback = wl_surface_frame(state->wl_surface);
             wl_callback_add_listener(state->frame_callback, &wl_surface_frame_cb_listener, state);
-            wl_surface_commit(state->wl_surface);
+            draw(state);
+            if (!eglSwapBuffers(state->egl_display, state->egl_surface)) {
+                fprintf(stderr, "eglSwapBuffers failed %#x\n", eglGetError());
+            }
         }
     
         state->is_egl_ready = true;

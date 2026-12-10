@@ -50,6 +50,9 @@ typedef struct app_state {
 
     volatile sig_atomic_t running;
     int vlc_notify_fd;
+
+    // GL Variables
+    unsigned int tex_h, tex_w, tex_id, program_id;
 } app_state;
 
 void cleanup(app_state* state, uint32_t exit_status);
