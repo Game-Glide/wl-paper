@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
-#include <mpv/render_gl.h>
 #include "wayland-client.h"
 #include "wayland-egl.h"
 #include "glad/glad_egl.h"
@@ -10,6 +9,72 @@
 #include "rendering.h"
 #include "listeners.h"
 #include "main.h"
+
+// Legacy GLSL as we're using OpenGLES (p.s I dont even know how to do ancient glsl gang)
+static const char* vertex_src =
+    "attribute vec2 pos;\n"   // input - one corner of the quad
+    "varying vec2 uv;\n"      // output - which part of the video goes here
+    "void main() {\n"
+    "    gl_Position = vec4(pos, 0.0, 1.0);\n"
+    "    uv = vec2(pos.x * 0.5 + 0.5, 0.5 - pos.y * 0.5);\n"
+    "}\n";
+
+static const char* fragment_src =
+    "precision mediump float;\n"
+    "varying vec2 uv;\n"        // input - comes from the vertex shader
+    "uniform sampler2D tex;\n"  // final video texture
+    "void main() {\n"
+    "    gl_FragColor = vec4(texture2D(tex, uv).bgr, 1.0);\n"
+    "}\n";
+
+static GLuint compile_shaders(app_state* state, GLenum type, const char* src) {
+    GLuint shader = glCreateShader(type);
+    glShaderSource(shader, 1, &src, NULL);
+    glCompileShader(shader);
+
+    GLint ok;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[512];
+        glGetShaderInfoLog(shader, sizeof(log), NULL, log);
+        fprintf(stderr, "Failed to compile shader: %s\n", log);
+        cleanup(state, 1);
+    }
+
+    return shader;
+}
+
+static void init_shaders(app_state* state) {
+    GLuint vert_shader = compile_shaders(state, GL_VERTEX_SHADER, vertex_src);
+    GLuint frag_shader = compile_shaders(state, GL_FRAGMENT_SHADER, fragment_src);
+
+    state->program_id = glCreateProgram();
+    glAttachShader(state->program_id, vert_shader);
+    glAttachShader(state->program_id, frag_shader);
+    glBindAttribLocation(state->program_id, 0, "pos");
+    glLinkProgram(state->program_id);
+
+    GLint ok;
+    glGetProgramiv(state->program_id, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char log[512];
+        glGetProgramInfoLog(state->program_id, sizeof(log), NULL, log);
+        fprintf(stderr, "Failed to link shader program: %s\n", log);
+        cleanup(state, 1);
+    }
+
+    glDeleteShader(vert_shader);
+    glDeleteShader(frag_shader);
+}
+
+static void init_texture(app_state* state) {
+    glGenTextures(1, &state->tex_id);
+    glBindTexture(GL_TEXTURE_2D, state->tex_id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);	
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+}
 
 void init_egl(app_state* state) {
     if (!strstr(eglQueryString(EGL_NO_DISPLAY, EGL_EXTENSIONS), "EGL_KHR_platform_wayland")) {
@@ -80,6 +145,11 @@ void init_egl(app_state* state) {
         fprintf(stderr, "Failed to load OpenGL\n");
         cleanup(state, 1);
     }
+
+    // Initialize Shaders and Texture for VLC
+    init_shaders(state);
+    eglSwapInterval(state->egl_display, 0);
+    init_texture(state);
 }
 
 void create_layer(app_state* state) {
@@ -102,29 +172,62 @@ void create_layer(app_state* state) {
     wl_surface_commit(state->wl_surface);
 }
 
+static void upload_frame(app_state* state) {
+    pthread_mutex_lock(&state->vlc_lock);
+    if (state->vlc_frame_ready == true) {
+        // Update texture size if not up to date then upload VLC video frame.
+        glBindTexture(GL_TEXTURE_2D, state->tex_id);
+        if (state->vlc_frame_height != state->tex_h || state->vlc_frame_width != state->tex_w) {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, state->vlc_frame_width, state->vlc_frame_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, state->vlc_frame);
+            state->tex_w = state->vlc_frame_width;
+            state->tex_h = state->vlc_frame_height;
+        } else {
+            // Texture size is up to date. Upload new VLC video frame.
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, state->tex_w, state->tex_h, GL_RGBA, GL_UNSIGNED_BYTE, state->vlc_frame);
+        }
+
+        state->vlc_frame_ready = false;
+    }
+    pthread_mutex_unlock(&state->vlc_lock);
+}
+
 void draw(app_state* state) {
     glViewport(0, 0, state->window_width, state->window_height);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    mpv_opengl_fbo fbo = {
-        .fbo = 0,
-        .w = state->window_width,
-        .h = state->window_height,
+    upload_frame(state);
+
+    if (state->tex_w == 0) {
+        // No VLC video output yet.
+        return;
+    }
+
+    // Thanks learnopengl :)
+    static const GLfloat screen_quad[] = {
+        -1, -1,   // bottom left
+         1, -1,   // bottom right
+        -1,  1,   // top left
+         1,  1    // top right
     };
 
-    int flip = 1;
+    glUseProgram(state->program_id);
+    glBindTexture(GL_TEXTURE_2D, state->tex_id);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, screen_quad);
+    glEnableVertexAttribArray(0);
 
-    mpv_render_param params[] = {
-        { MPV_RENDER_PARAM_OPENGL_FBO, &fbo },
-        { MPV_RENDER_PARAM_FLIP_Y, &flip },
-        { MPV_RENDER_PARAM_INVALID, NULL }
-    };
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
 
-    int err = mpv_render_context_render(state->mpv_ctx, params);
-    if (err < 0) {
-        fprintf(stderr, "An error occurred rendering frame %d\n", err);
-        cleanup(state, 1);
+void render_frame(app_state* state) {
+    state->frame_callback = wl_surface_frame(state->wl_surface);
+    wl_callback_add_listener(state->frame_callback, &wl_surface_frame_cb_listener, state);
+
+    draw(state);
+    state->needs_redraw = false;
+
+    if (!eglSwapBuffers(state->egl_display, state->egl_surface)) {
+        fprintf(stderr, "eglSwapBuffers failed %#x\n", eglGetError());
     }
 }
 
