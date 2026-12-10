@@ -9,7 +9,6 @@
 #include "listeners.h"
 #include "rendering.h"
 #include "vlc.h"
-#include "mpv.h"
 
 static app_state state = { 0, .is_egl_ready = false, .running = 1, .vlc_notify_fd = -1 };
 
@@ -93,7 +92,6 @@ int main(int argc, char *argv[]) {
         }
 
         if (pfds[1].revents & POLLIN) {
-            // handle_mpv_events(&state);
             handle_vlc_events(&state);
         }
 
@@ -112,10 +110,6 @@ int main(int argc, char *argv[]) {
 }
 
 void cleanup(app_state* state, uint32_t exit_status) {
-    // MPV Resources
-    IF_EXISTS_THEN(state->mpv_ctx, mpv_render_context_free(state->mpv_ctx));
-    IF_EXISTS_THEN(state->mpv, mpv_terminate_destroy(state->mpv));
-
     // EGL Resources
     if (state->egl_display) {
         eglMakeCurrent(state->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);

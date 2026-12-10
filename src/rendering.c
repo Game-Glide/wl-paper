@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
-#include <mpv/render_gl.h>
 #include "wayland-client.h"
 #include "wayland-egl.h"
 #include "glad/glad_egl.h"
@@ -106,26 +105,6 @@ void draw(app_state* state) {
     glViewport(0, 0, state->window_width, state->window_height);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
-
-    mpv_opengl_fbo fbo = {
-        .fbo = 0,
-        .w = state->window_width,
-        .h = state->window_height,
-    };
-
-    int flip = 1;
-
-    mpv_render_param params[] = {
-        { MPV_RENDER_PARAM_OPENGL_FBO, &fbo },
-        { MPV_RENDER_PARAM_FLIP_Y, &flip },
-        { MPV_RENDER_PARAM_INVALID, NULL }
-    };
-
-    int err = mpv_render_context_render(state->mpv_ctx, params);
-    if (err < 0) {
-        fprintf(stderr, "An error occurred rendering frame %d\n", err);
-        cleanup(state, 1);
-    }
 }
 
 void destroy_layer(app_state* state) {

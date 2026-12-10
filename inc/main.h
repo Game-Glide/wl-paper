@@ -7,8 +7,6 @@
 #include <signal.h>
 #include <EGL/egl.h>
 #include <wayland-egl.h>
-#include <mpv/client.h>
-#include <mpv/render.h>
 #include "zwlr-layer-shell-unstable-v1.h"
 #include "vlc/vlc.h"
 
@@ -36,8 +34,6 @@ typedef struct app_state {
     uint32_t window_width, window_height, window_scale;
 
     struct wl_callback* frame_callback;
-    mpv_handle* mpv;
-    mpv_render_context* mpv_ctx;
     char* filename;
 
     libvlc_instance_t* vlc_instance;
@@ -53,7 +49,6 @@ typedef struct app_state {
     bool needs_redraw;
 
     volatile sig_atomic_t running;
-    int mpv_fd;
     int vlc_notify_fd;
 } app_state;
 

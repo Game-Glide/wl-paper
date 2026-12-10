@@ -4,7 +4,7 @@ APP_CFLAGS = -Wall -Wextra -Wpedantic -Werror -Wno-unused-parameter -o3 -D_POSIX
 VENDOR_CFLAGS = -Wall -Wextra -Wno-unused-parameter -o3
 
 INCLUDES = -Iinc -Ivendor/inc -I/usr/include -IEGL -IGL -Iwayland-egl
-LIBS = -lwayland-client -lEGL -lGL -lwayland-egl -lmpv -lvlc
+LIBS = -lwayland-client -lEGL -lGL -lwayland-egl -lvlc
 
 TARGET = wl-paper
 

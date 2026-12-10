@@ -7,7 +7,6 @@
 #include "glad/glad.h"
 #include "listeners.h"
 #include "rendering.h"
-#include "mpv.h"
 #include "vlc.h"
 #include "main.h"
 
@@ -54,8 +53,6 @@ void handle_layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *zw
 
     if (!state->is_egl_ready) {
         init_egl(state);
-        init_mpv(state);
-        load_file_mpv(state, state->filename);
         init_vlc(state);
         load_file_vlc(state, state->filename);
 
@@ -89,7 +86,6 @@ void handle_layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *zw
             if(!eglSwapBuffers(state->egl_display, state->egl_surface)) {
                 fprintf(stderr, "Failed to swap buffers %#x\n", eglGetError());
             }
-            mpv_render_context_report_swap(state->mpv_ctx);
             wl_surface_commit(state->wl_surface);
         }
 
@@ -116,7 +112,6 @@ void wl_surface_frame_done(void* data, struct wl_callback* cb, uint32_t time) {
         if (!eglSwapBuffers(state->egl_display, state->egl_surface)) {
             fprintf(stderr, "eglSwapBuffers failed %#x\n", eglGetError());
         }
-        mpv_render_context_report_swap(state->mpv_ctx);
         state->needs_redraw = false;
     }
     
