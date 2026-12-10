@@ -1,7 +1,7 @@
 CC = gcc
 
-APP_CFLAGS = -Wall -Wextra -Wpedantic -Wno-unused-parameter -O3 -D_POSIX_C_SOURCE=200809L
-VENDOR_CFLAGS = -Wall -Wextra -Wno-unused-parameter -O3
+APP_CFLAGS = -Wall -Wextra -Wpedantic -Wno-unused-parameter -O3 -D_POSIX_C_SOURCE=200809L -msse -msse2 -ftree-vectorize -march=x86-64 -msoft-float
+VENDOR_CFLAGS = -Wall -Wextra -Wno-unused-parameter -O3 -msse -msse2 -ftree-vectorize -march=x86-64 -msoft-float
 
 INCLUDES = -Iinc -Ivendor/inc -I/usr/include -IEGL -IGL -Iwayland-egl
 LIBS = -lwayland-client -lEGL -lwayland-egl -lvlc
