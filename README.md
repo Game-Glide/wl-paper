@@ -1,6 +1,6 @@
 # wl-paper
 
-Live wallpapers for wl-roots based compositors. This project is inspired by mpvpaper and would probably never be created without it. The main goal is to fix the memory leaks caused due to mpvpaper.
+Live wallpapers for Wayland compositors supporting `wlr-layer-shell`. This project is inspired by mpvpaper and would probably never be created without it. The main goal is to fix the memory leaks caused due to mpvpaper.
 
 # Usage
 
@@ -10,6 +10,12 @@ Usage: wl-paper [options] <filename>
 Options:
   -n, --no-audio  play the video without sound
   -h, --help      show this help and exit
+```
+# Installation
+
+Use an AUR Helper such as yay
+```
+yay -S wl-paper-git
 ```
 
 # Dependencies
