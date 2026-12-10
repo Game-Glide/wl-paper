@@ -56,18 +56,7 @@ void handle_layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *zw
         init_vlc(state);
         load_file_vlc(state, state->filename);
 
-        if (!state->frame_callback) {
-            state->needs_redraw = true;
-            wl_surface_damage_buffer(state->wl_surface, 0, 0, INT32_MAX, INT32_MAX);
-            
-            state->frame_callback = wl_surface_frame(state->wl_surface);
-            wl_callback_add_listener(state->frame_callback, &wl_surface_frame_cb_listener, state);
-            draw(state);
-            if (!eglSwapBuffers(state->egl_display, state->egl_surface)) {
-                fprintf(stderr, "eglSwapBuffers failed %#x\n", eglGetError());
-            }
-        }
-    
+        render_frame(state);
         state->is_egl_ready = true;
     } else {
         printf("resizing window\n");
@@ -82,47 +71,24 @@ void handle_layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *zw
         }
         eglMakeCurrent(state->egl_display, state->egl_surface, state->egl_surface, state->egl_context);
 
+        state->needs_redraw = true;
         if (!state->frame_callback) {
-            state->needs_redraw = true;
-
-            wl_surface_damage_buffer(state->wl_surface, 0, 0, INT32_MAX, INT32_MAX);
-            if(!eglSwapBuffers(state->egl_display, state->egl_surface)) {
-                fprintf(stderr, "Failed to swap buffers %#x\n", eglGetError());
-            }
-            wl_surface_commit(state->wl_surface);
+            render_frame(state);
         }
-
     }
 }
 
 void handle_layer_surface_closed(void *data, struct zwlr_layer_surface_v1 *zwlr_layer_surface_v1) {
     app_state* state = data;
-    destroy_layer(state);
+    state->running = 0;
 }
 
 void wl_surface_frame_done(void* data, struct wl_callback* cb, uint32_t time) {
-    wl_callback_destroy(cb);
     app_state* state = data;
+    wl_callback_destroy(cb);
     state->frame_callback = NULL;
-    
+
     if (state->needs_redraw) {
-        eglMakeCurrent(state->egl_display, state->egl_surface, state->egl_surface, state->egl_context);
-        
-        draw(state);
-
-        wl_surface_damage_buffer(state->wl_surface, 0, 0, INT32_MAX, INT32_MAX);
-
-        if (!eglSwapBuffers(state->egl_display, state->egl_surface)) {
-            fprintf(stderr, "eglSwapBuffers failed %#x\n", eglGetError());
-        }
-        state->needs_redraw = false;
+        render_frame(state);
     }
-    
-    state->frame_callback = wl_surface_frame(state->wl_surface);
-    wl_callback_add_listener(
-        state->frame_callback,
-        &wl_surface_frame_cb_listener,
-        state
-    );
-    wl_surface_commit(state->wl_surface);
 }

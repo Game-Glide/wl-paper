@@ -4,6 +4,7 @@
 #include <sys/eventfd.h>
 #include <unistd.h>
 #include "vlc.h"
+#include "rendering.h"
 #include "main.h"
 
 // Yeah bro the documentation sucks balls, I couldn't be bothered to figure this part out T_T
@@ -145,5 +146,8 @@ void handle_vlc_events(app_state * state) {
     uint64_t count = 0;
     if (read(state->vlc_notify_fd, &count, sizeof(uint64_t))) {
         state->needs_redraw = true;
+        if (!state->frame_callback) {
+            render_frame(state);
+        }
     }
 }

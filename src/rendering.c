@@ -148,6 +148,7 @@ void init_egl(app_state* state) {
 
     // Initialize Shaders and Texture for VLC
     init_shaders(state);
+    eglSwapInterval(state->egl_display, 0);
     init_texture(state);
 }
 
@@ -216,6 +217,18 @@ void draw(app_state* state) {
     glEnableVertexAttribArray(0);
 
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+void render_frame(app_state* state) {
+    state->frame_callback = wl_surface_frame(state->wl_surface);
+    wl_callback_add_listener(state->frame_callback, &wl_surface_frame_cb_listener, state);
+
+    draw(state);
+    state->needs_redraw = false;
+
+    if (!eglSwapBuffers(state->egl_display, state->egl_surface)) {
+        fprintf(stderr, "eglSwapBuffers failed %#x\n", eglGetError());
+    }
 }
 
 void destroy_layer(app_state* state) {
