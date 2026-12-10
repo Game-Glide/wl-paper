@@ -5,6 +5,7 @@
 #include <poll.h>
 #include <unistd.h>
 #include <errno.h>
+#include <getopt.h>
 #include "wayland-client.h"
 #include "main.h"
 #include "listeners.h"
@@ -18,21 +19,50 @@ void stop_running(int signum) {
     state.running = 0;
 }
 
+static void print_usage(FILE* stream, const char* program) {
+    fprintf(stream,
+        "Usage: %s [options] <filename>\n"
+        "\n"
+        "Options:\n"
+        "  -n, --no-audio  play the video without sound\n"
+        "  -h, --help      show this help and exit\n",
+        program);
+}
+
 int main(int argc, char *argv[]) {
-    if (argc < 2) {
-        fprintf(stderr, "Usage: %s <filename>\n", argv[0]);
+    static const struct option options[] = {
+        { "no-audio", no_argument, NULL, 'n' },
+        { "help",     no_argument, NULL, 'h' },
+        { 0 }
+    };
+
+    int opt;
+    while ((opt = getopt_long(argc, argv, "nh", options, NULL)) != -1) {
+        switch (opt) {
+            case 'n':
+                state.play_audio = false;
+                break;
+            case 'h':
+                print_usage(stdout, argv[0]);
+                return 0;
+            default: // getopt already printed what was wrong
+                print_usage(stderr, argv[0]);
+                return 1;
+        }
+    }
+
+    // getopt moves everything that isn't an option to the end, so only the filename should be left
+    if (argc - optind != 1) {
+        fprintf(stderr, "%s: %s\n", argv[0], optind == argc ? "no file given" : "only one file can be given");
+        print_usage(stderr, argv[0]);
         return 1;
     }
-    state.filename = strdup(argv[1]);
+
+    state.filename = strdup(argv[optind]);
 
     if (!state.filename) {
         perror("strdup");
         return 1;
-    }
-
-    if (argc > 2 && strcmp(argv[2], "--no-audio") == 0) {
-        state.play_audio = false;
-        printf("not playing audio");
     }
 
     state.wl_display = wl_display_connect(NULL);

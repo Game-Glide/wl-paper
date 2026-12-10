@@ -89,7 +89,9 @@ static void frame_display(void* opaque, void* picture) {
     pthread_mutex_unlock(&state->vlc_lock);
 
     uint64_t one = 1;
-    write(state->vlc_notify_fd, &one, sizeof(uint64_t));
+    if (write(state->vlc_notify_fd, &one, sizeof(uint64_t)) == -1) {
+        fprintf(stderr, "Failed to update notification fd\n");
+    }
 }
 
 void init_vlc(app_state* state) {

@@ -159,7 +159,9 @@ void create_layer(app_state* state) {
     }
 
     state->wl_surface = wl_compositor_create_surface(state->wl_compositor);
-    wl_surface_set_buffer_scale(state->wl_surface, 1);
+    if (wl_surface_get_version(state->wl_surface) >= WL_SURFACE_SET_BUFFER_SCALE_SINCE_VERSION) {
+        wl_surface_set_buffer_scale(state->wl_surface, 1);
+    }
 
     state->layer_surface = zwlr_layer_shell_v1_get_layer_surface(state->layer_shell, state->wl_surface, state->wl_output, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND, "wlpaper");
     zwlr_layer_surface_v1_add_listener(state->layer_surface, &layer_surface_listener, state);
@@ -233,6 +235,13 @@ void render_frame(app_state* state) {
 
 void destroy_layer(app_state* state) {
     IF_EXISTS_THEN(state->layer_surface, zwlr_layer_surface_v1_destroy(state->layer_surface));
-    IF_EXISTS_THEN(state->layer_shell, zwlr_layer_shell_v1_destroy(state->layer_shell));
+    if (state->layer_shell) {
+        // Older compositors don't know the destroy request, so only free our side of the object
+        if (zwlr_layer_shell_v1_get_version(state->layer_shell) >= ZWLR_LAYER_SHELL_V1_DESTROY_SINCE_VERSION) {
+            zwlr_layer_shell_v1_destroy(state->layer_shell);
+        } else {
+            wl_proxy_destroy((struct wl_proxy*)state->layer_shell);
+        }
+    }
     IF_EXISTS_THEN(state->wl_surface, wl_surface_destroy(state->wl_surface));
 }
