@@ -95,8 +95,10 @@ static void frame_display(void* opaque, void* picture) {
 void init_vlc(app_state* state) {
     const char *argv[] = {
         "--no-xlib", 
-        "--no-video-title-show"
+        "--no-video-title-show",
+        state->play_audio == true ? "" : "--no-audio"
     };
+
     int argc = sizeof(argv) / sizeof(*argv);
 
     state->vlc_instance = libvlc_new(argc, argv);

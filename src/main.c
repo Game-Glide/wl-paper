@@ -11,7 +11,7 @@
 #include "rendering.h"
 #include "vlc.h"
 
-static app_state state = { 0, .is_egl_ready = false, .running = 1, .vlc_notify_fd = -1 };
+static app_state state = { 0, .is_egl_ready = false, .running = 1, .vlc_notify_fd = -1, .play_audio = true };
 
 void stop_running(int signum) {
     (void)signum;
@@ -24,9 +24,15 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     state.filename = strdup(argv[1]);
+
     if (!state.filename) {
         perror("strdup");
         return 1;
+    }
+
+    if (argc > 2 && strcmp(argv[2], "--no-audio") == 0) {
+        state.play_audio = false;
+        printf("not playing audio");
     }
 
     state.wl_display = wl_display_connect(NULL);
@@ -112,22 +118,14 @@ int main(int argc, char *argv[]) {
 
 void cleanup(app_state* state, uint32_t exit_status) {
     // VLC Resources
-    if (state->vlc_media_player) {
-        libvlc_media_player_stop(state->vlc_media_player);
-        libvlc_media_player_release(state->vlc_media_player);
-    }
-
+    IF_EXISTS_THEN(state->vlc_media_player, libvlc_media_player_stop(state->vlc_media_player));
+    IF_EXISTS_THEN(state->vlc_media_player, libvlc_media_player_release(state->vlc_media_player));
     IF_EXISTS_THEN(state->vlc_instance, libvlc_release(state->vlc_instance));
+    IF_EXISTS_THEN(state->vlc_notify_fd >= 0, close(state->vlc_notify_fd));
+    IF_EXISTS_THEN(state->vlc_notify_fd >= 0, pthread_mutex_destroy(&state->vlc_lock));
     
-    if (state->vlc_notify_fd >= 0) {
-        close(state->vlc_notify_fd);
-        pthread_mutex_destroy(&state->vlc_lock);
-    }
-
     // EGL Resources
-    if (state->egl_display) {
-        eglMakeCurrent(state->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-    }
+    IF_EXISTS_THEN(state->egl_display, eglMakeCurrent(state->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
     IF_EXISTS_THEN(state->egl_context, eglDestroyContext(state->egl_display, state->egl_context));
     IF_EXISTS_THEN(state->egl_surface, eglDestroySurface(state->egl_display, state->egl_surface));
     IF_EXISTS_THEN(state->egl_window, wl_egl_window_destroy(state->egl_window));

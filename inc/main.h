@@ -35,6 +35,7 @@ typedef struct app_state {
 
     struct wl_callback* frame_callback;
     char* filename;
+    bool play_audio;
 
     libvlc_instance_t* vlc_instance;
     libvlc_media_player_t* vlc_media_player;
