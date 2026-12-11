@@ -1,12 +1,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef __APPLE__
 #include <sys/eventfd.h>
+#endif
 #include <unistd.h>
 #include "vlc.h"
 #include "rendering.h"
 #include "main.h"
 
+#ifndef __APPLE__ // macOS hands VLC an NSView instead of copying frames into GL
 // Yeah bro the documentation sucks balls, I couldn't be bothered to figure this part out T_T
 /*
  * Video callbacks. VLC calls these from its own thread, never the main one.
@@ -94,9 +97,13 @@ static void frame_display(void* opaque, void* picture) {
     }
 }
 
+#endif
+
 void init_vlc(app_state* state) {
     const char *argv[] = {
-        "--no-xlib", 
+#ifndef __APPLE__
+        "--no-xlib",
+#endif
         "--no-video-title-show",
         state->play_audio == true ? "" : "--no-audio"
     };
@@ -115,6 +122,9 @@ void init_vlc(app_state* state) {
         cleanup(state, 1);
     }
 
+#ifdef __APPLE__
+    libvlc_media_player_set_nsobject(state->vlc_media_player, state->ns_view);
+#else
     state->vlc_notify_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     if (state->vlc_notify_fd == -1) {
         fprintf(stderr, "Failed to initialize vlc notification fd");
@@ -125,6 +135,7 @@ void init_vlc(app_state* state) {
     pthread_mutex_init(&state->vlc_lock, NULL);
     libvlc_video_set_callbacks(state->vlc_media_player, frame_lock, frame_unlock, frame_display, state);
     libvlc_video_set_format_callbacks(state->vlc_media_player, format_setup, format_cleanup);
+#endif
 }
 
 void load_file_vlc(app_state* state, char* filename) {
@@ -146,6 +157,7 @@ void load_file_vlc(app_state* state, char* filename) {
     }
 }
 
+#ifndef __APPLE__
 void handle_vlc_events(app_state * state) {
     uint64_t count = 0;
     if (read(state->vlc_notify_fd, &count, sizeof(uint64_t))) {
@@ -155,3 +167,4 @@ void handle_vlc_events(app_state * state) {
         }
     }
 }
+#endif

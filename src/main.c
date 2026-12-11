@@ -6,11 +6,13 @@
 #include <unistd.h>
 #include <errno.h>
 #include <getopt.h>
-#include "wayland-client.h"
 #include "main.h"
+#include "vlc.h"
+#ifndef __APPLE__
+#include "wayland-client.h"
 #include "listeners.h"
 #include "rendering.h"
-#include "vlc.h"
+#endif
 
 static app_state state = { 0, .is_egl_ready = false, .running = 1, .vlc_notify_fd = -1, .play_audio = true };
 
@@ -21,7 +23,11 @@ void stop_running(int signum) {
 
 static void print_usage(FILE* stream, const char* program) {
     fprintf(stream,
+        #ifdef __APPLE__
+        "Usage: %s [options] [filename]\n"
+#else
         "Usage: %s [options] <filename>\n"
+#endif
         "\n"
         "Options:\n"
         "  -n, --no-audio  play the video without sound\n"
@@ -52,19 +58,28 @@ int main(int argc, char *argv[]) {
     }
 
     // getopt moves everything that isn't an option to the end, so only the filename should be left
+#ifdef __APPLE__ // this is optional on macos as we can use the GUI status bar options
+    if (argc - optind > 1) {
+        fprintf(stderr, "%s: only one file can be given\n", argv[0]);
+#else
     if (argc - optind != 1) {
         fprintf(stderr, "%s: %s\n", argv[0], optind == argc ? "no file given" : "only one file can be given");
+#endif
         print_usage(stderr, argv[0]);
         return 1;
     }
 
-    state.filename = strdup(argv[optind]);
-
-    if (!state.filename) {
-        perror("strdup");
-        return 1;
+    if (optind < argc) {
+        state.filename = strdup(argv[optind]);
+        if (!state.filename) {
+            perror("strdup");
+            return 1;
+        }
     }
 
+#ifdef __APPLE__
+    return run_macos(&state);
+#else
     state.wl_display = wl_display_connect(NULL);
     if (!state.wl_display) {
         fprintf(stderr, "Failed to establish connection with display\n");
@@ -144,6 +159,7 @@ int main(int argc, char *argv[]) {
     }
 
     cleanup(&state, 0);
+#endif
 }
 
 void cleanup(app_state* state, uint32_t exit_status) {
@@ -153,7 +169,8 @@ void cleanup(app_state* state, uint32_t exit_status) {
     IF_EXISTS_THEN(state->vlc_instance, libvlc_release(state->vlc_instance));
     IF_EXISTS_THEN(state->vlc_notify_fd >= 0, close(state->vlc_notify_fd));
     IF_EXISTS_THEN(state->vlc_notify_fd >= 0, pthread_mutex_destroy(&state->vlc_lock));
-    
+
+#ifndef __APPLE__
     // EGL Resources
     IF_EXISTS_THEN(state->egl_display, eglMakeCurrent(state->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
     IF_EXISTS_THEN(state->egl_context, eglDestroyContext(state->egl_display, state->egl_context));
@@ -168,6 +185,7 @@ void cleanup(app_state* state, uint32_t exit_status) {
     IF_EXISTS_THEN(state->wl_compositor, wl_compositor_destroy(state->wl_compositor));
     IF_EXISTS_THEN(state->wl_registry, wl_registry_destroy(state->wl_registry));
     IF_EXISTS_THEN(state->wl_display, wl_display_disconnect(state->wl_display));
+#endif
 
     exit(exit_status);
 }
