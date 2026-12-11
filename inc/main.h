@@ -1,13 +1,15 @@
 #ifndef MAIN_H
 #define MAIN_H
-#include <wayland-client.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <pthread.h>
 #include <signal.h>
+#ifndef __APPLE__
+#include <wayland-client.h>
 #include <EGL/egl.h>
 #include <wayland-egl.h>
 #include "zwlr-layer-shell-unstable-v1.h"
+#endif
 #include "vlc/vlc.h"
 
 #define IF_EXISTS_THEN(obj, code) \
@@ -18,6 +20,9 @@
     } while (0)
 
 typedef struct app_state {
+#ifdef __APPLE__
+    void* ns_view;
+#else
     struct wl_display* wl_display;
     struct wl_registry* wl_registry;
     struct wl_compositor* wl_compositor;
@@ -34,6 +39,7 @@ typedef struct app_state {
     uint32_t window_width, window_height, window_scale;
 
     struct wl_callback* frame_callback;
+#endif
     char* filename;
     bool play_audio;
 
@@ -57,5 +63,8 @@ typedef struct app_state {
 } app_state;
 
 void cleanup(app_state* state, uint32_t exit_status);
+#ifdef __APPLE__
+int run_macos(app_state* state);
+#endif
 
 #endif

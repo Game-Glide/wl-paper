@@ -18,10 +18,21 @@ Use an AUR Helper such as yay
 yay -S wl-paper-git
 ```
 
+## macOS
+
+Install VLC as it provides the library then build:
+```
+brew install --cask vlc
+make
+./build/out/wl-paper-macos [wallpaper file]
+or just select a wallpaper in the menu icon
+```
+If your VLC install is somewhere else, pass `make VLC_DIR={your vlc path}/Contents/MacOS`.
+
 # Dependencies
 This project uses the following libraries:
 
-- wayland
+- wayland (Linux)
 - libglvnd
 - libvlc
 - vlc-plugins-base

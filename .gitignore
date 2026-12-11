@@ -56,3 +56,9 @@ dkms.conf
 
 build/
 logs/
+
+#MacOS stuff
+.DS_Store
+
+#test video
+cottage.mp4
